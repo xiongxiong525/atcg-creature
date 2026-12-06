@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>搓个生物 · ATCG 编码的 3D 形态发生</title>
+<style>
+/*__CSS__*/
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar" class="panel">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M9 3c0 9 18 9 18 18s-18 9-18 18" fill="none" stroke="#4cc9f0" stroke-width="3" stroke-linecap="round"/>
+        <path d="M27 3c0 9-18 9-18 18s18 9 18 18" fill="none" stroke="#ff7a59" stroke-width="3" stroke-linecap="round"/>
+        <g stroke-width="2" stroke-linecap="round">
+          <line x1="11" y1="7" x2="25" y2="7" stroke="#ffd166"/><line x1="13" y1="13" x2="23" y2="13" stroke="#2fd6a3"/>
+          <line x1="13" y1="23" x2="23" y2="23" stroke="#ffd166"/><line x1="11" y1="29" x2="25" y2="29" stroke="#2fd6a3"/>
+        </g>
+      </svg>
+      <div>
+        <h1>搓个生物</h1>
+        <p>ATCG 四进制编码 · 3D 形态发生</p>
+      </div>
+    </div>
+    <div class="sp">
+      <div class="sp-name"><i>学名</i><b id="spName">—</b><span id="spId" class="chip">#------</span></div>
+      <div class="sp-common" id="spCommon">—</div>
+    </div>
+    <nav class="actions">
+      <button id="btnRandom" class="btn primary" title="随机搓出一条新序列（空格）">搓一搓</button>
+      <button id="btnMutate" class="btn" title="随机替换一个碱基（M）">突变</button>
+      <button id="btnEvolve" class="btn" title="让种群在当前环境里自然选择若干代（E）">演化</button>
+      <span class="sep"></span>
+      <button id="btnUndo" class="btn icon" title="撤销（Ctrl+Z）">↶</button>
+      <button id="btnRedo" class="btn icon" title="重做（Ctrl+Y）">↷</button>
+      <span class="sep"></span>
+      <button id="btnSave" class="btn" title="存入图鉴（S）">存图鉴</button>
+      <button id="btnGallery" class="btn" title="打开图鉴">图鉴</button>
+      <button id="btnShare" class="btn" title="复制分享链接">分享</button>
+      <button id="btnSound" class="btn icon" title="音效开关">♪</button>
+      <button id="btnHelp" class="btn icon" title="玩法说明（H）">?</button>
+    </nav>
+  </header>
+
+  <aside id="left" class="panel">
+    <h2>基因座 <small>12 个基因 · 每个 3 个碱基</small></h2>
+    <ol id="geneList"></ol>
+    <div class="rule">
+      密码子 <code>第 1 位</code> 类型 · <code>第 2 位</code> 样式 · <code>第 3 位</code> 表达量<br>
+      <code>TAA TAG TGA</code> 终止密码子 → 基因沉默<br>
+      <code>ATG</code> 起始密码子 → 强表达
+    </div>
+  </aside>
+
+  <main id="stageArea">
+    <canvas id="stage" tabindex="-1"></canvas>
+    <div id="helixBox"><span>双螺旋 · 36 bp</span></div>
+    <div id="hudEnv"></div>
+    <div id="hud">拖动旋转 · 滚轮缩放 · 点击部位查看它的基因</div>
+    <div id="popover"></div>
+  </main>
+
+  <aside id="right" class="panel">
+    <section>
+      <h2>物种档案</h2>
+      <div class="kvs">
+        <div class="kv"><span>体重</span><b id="pfMass">—</b></div>
+        <div class="kv"><span>寿命</span><b id="pfLife">—</b></div>
+        <div class="kv"><span>运动</span><b id="pfLoco">—</b></div>
+        <div class="kv"><span>食性</span><b id="pfDiet">—</b></div>
+        <div class="kv"><span>体温</span><b id="pfTemp">—</b></div>
+        <div class="kv"><span>繁殖</span><b id="pfRepro">—</b></div>
+        <div class="kv wide"><span>原生栖息地</span><b id="pfHab">—</b></div>
+      </div>
+    </section>
+    <section>
+      <h2>性状</h2>
+      <div id="traits"></div>
+    </section>
+    <section>
+      <h2>特殊能力 <small>由特定碱基序列解锁</small></h2>
+      <div id="abilities"></div>
+    </section>
+    <section>
+      <h2>环境适应</h2>
+      <div class="env-chips" id="envChips"></div>
+      <div class="fit">
+        <svg class="ring" viewBox="0 0 64 64"><circle class="bg" cx="32" cy="32" r="26"/><circle class="fg" id="fitArc" cx="32" cy="32" r="26" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg>
+        <div><b id="fitNum">—</b><small id="fitLabel">适应度</small></div>
+      </div>
+      <ul class="checks" id="fitChecks"></ul>
+    </section>
+  </aside>
+
+  <section id="strand" class="panel">
+    <div class="strand-head">
+      <b>基因组</b><span id="seqText">36 bp</span>
+      <span class="hint">上下拖动碱基 = 搓 · 点击换碱基 · 滚轮 / 方向键</span>
+    </div>
+    <div id="codons"></div>
+  </section>
+</div>
+
+<div id="toast"></div>
+
+<dialog id="dlgHelp">
+  <div class="dlg-body">
+    <h3>怎么搓</h3>
+    <ol class="howto">
+      <li>基因组是一条 <b>36 bp</b> 的 DNA 链，分成 <b>12 个基因座</b>，每个基因座 3 个碱基（一个密码子）。</li>
+      <li>每个密码子：<b>第 1 位</b>决定类型，<b>第 2 位</b>决定样式，<b>第 3 位</b>决定表达量（部件大小）。</li>
+      <li><b>上下拖动</b>碱基，像拨密码锁一样连续搓动；<b>点击</b>换下一个碱基；滚轮或方向键也可以。生物会实时变形。</li>
+      <li>终止密码子 <code>TAA / TAG / TGA</code> 会让该基因沉默（部件消失）；<code>ATG</code> 是起始密码子，强表达。</li>
+      <li>整条链里出现特定 4 碱基序列会解锁<b>特殊能力</b>，例如 <code>GGGG</code> 生物发光。</li>
+      <li>右侧可以切换环境查看<b>适应度</b>，并让种群在该环境里<b>演化</b>若干代。</li>
+    </ol>
+    <h3>遗传密码表 <small>第 1 位碱基决定类型</small></h3>
+    <div class="table-wrap"><table id="codeTable"></table></div>
+    <h3>特殊序列</h3>
+    <div id="motifList" class="motif-list"></div>
+    <h3>示例物种</h3>
+    <div id="presetList" class="preset-list"></div>
+    <p class="keys">快捷键：<kbd>空格</kbd> 搓一搓 · <kbd>M</kbd> 突变 · <kbd>E</kbd> 演化 · <kbd>S</kbd> 存图鉴 · <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd> 撤销重做 · <kbd>H</kbd> 帮助</p>
+  </div>
+  <div class="dlg-actions"><button class="btn primary" data-close>开始搓</button></div>
+</dialog>
+
+<dialog id="dlgGallery">
+  <div class="dlg-body">
+    <h3>图鉴 <small id="galCount"></small></h3>
+    <div id="galGrid" class="gal-grid"></div>
+  </div>
+  <div class="dlg-actions"><button class="btn" data-close>关闭</button></div>
+</dialog>
+
+<dialog id="dlgEvolve">
+  <div class="dlg-body">
+    <h3>自然选择 <small id="evEnv"></small></h3>
+    <p class="ev-desc">种群在所选环境里经历 <b id="evGens">24</b> 代选择、交叉与突变。</p>
+    <svg id="evSpark" viewBox="0 0 320 96" preserveAspectRatio="none"></svg>
+    <div class="ev-stat">
+      <div><i>起始适应度</i><b id="evStart">—</b></div>
+      <div><i>最优适应度</i><b id="evBest">—</b></div>
+      <div><i>世代</i><b id="evGen">0</b></div>
+    </div>
+    <div id="evDiff" class="ev-diff"></div>
+  </div>
+  <div class="dlg-actions">
+    <button class="btn" id="evCancel" data-close>丢弃</button>
+    <button class="btn primary" id="evAdopt" disabled>采纳最优个体</button>
+  </div>
+</dialog>
+
+<script>
+/*__THREE__*/
+</script>
+<script>
+/*__APP__*/
+</script>
+</body>
+</html>
